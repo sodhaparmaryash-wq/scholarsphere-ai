@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Academic Repository — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Repository{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+  <div>
+    <h1 class="page-title">Academic Repository</h1>
+    <p class="page-subtitle">{{ results.total }} publication{{ '' if results.total == 1 else 's' }} matching your criteria</p>
+  </div>
+  {% if current_user.is_authenticated and current_user.at_least('student') %}
+  <a href="{{ url_for('repository.upload') }}" class="btn btn-primary btn-sm"><i class="bi bi-upload me-1"></i> Upload PDF</a>
+  {% endif %}
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-4 col-lg-3">
+        <label class="form-label">Search</label>
+        <input class="form-control" name="q" value="{{ filters.q }}" placeholder="Title, abstract, keyword...">
+      </div>
+      <div class="col-md-4 col-lg-2">
+        <label class="form-label">Author</label>
+        <select class="form-select" name="author">
+          <option value="">Any author</option>
+          {% for a in options.authors %}<option value="{{ a }}" {{ 'selected' if filters.author == a }}>{{ a }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4 col-lg-2">
+        <label class="form-label">Subject</label>
+        <select class="form-select" name="subject">
+          <option value="">Any subject</option>
+          {% for s in options.subjects %}<option value="{{ s }}" {{ 'selected' if filters.subject == s }}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4 col-lg-2">
+        <label class="form-label">Institution</label>
+        <select class="form-select" name="institution">
+          <option value="">Any institution</option>
+          {% for i in options.institutions %}<option value="{{ i }}" {{ 'selected' if filters.institution == i }}>{{ i }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2 col-lg-1">
+        <label class="form-label">Year</label>
+        <select class="form-select" name="year">
+          <option value="">Any</option>
+          {% for y in options.years %}<option value="{{ y }}" {{ 'selected' if filters.year == y|string }}>{{ y }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2 col-lg-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-funnel me-1"></i> Filter</button>
+        <a href="{{ url_for('repository.index') }}" class="btn btn-outline-secondary" title="Clear filters"><i class="bi bi-x-lg"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for doc in results.rows %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100 d-flex flex-column p-3">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <span class="badge-soft">{{ doc.subjects[0] if doc.subjects else 'General' }}</span>
+        <span class="small text-muted">{{ doc.year or 'n.d.' }}</span>
+      </div>
+      <h5 class="mb-2" style="font-size:1rem">
+        <a href="{{ url_for('repository.detail', doc_id=doc._id) }}">{{ doc.title }}</a>
+      </h5>
+      <div class="small text-muted mb-2"><i class="bi bi-person me-1"></i>{{ doc.authors|join(', ') if doc.authors else 'Unknown author' }}</div>
+      <p class="small text-muted mb-3" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">
+        {{ doc.abstract or 'No abstract available.' }}
+      </p>
+      <div class="mt-auto">
+        {% for kw in (doc.keywords or [])[:3] %}<span class="chip">{{ kw }}</span>{% endfor %}
+        <div class="d-flex justify-content-between align-items-center mt-2 pt-2" style="border-top:1px solid var(--border)">
+          <span class="small text-muted text-truncate" style="max-width:65%"><i class="bi bi-building me-1"></i>{{ doc.institution or 'Institution not set' }}</span>
+          {% if doc.is_sample %}<span class="badge badge-sample">sample</span>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="card empty-state"><i class="bi bi-journal-x"></i>No publications match your filters.</div></div>
+  {% endfor %}
+</div>
+
+{% if results.pages > 1 %}
+<nav class="mt-4" aria-label="Pagination">
+  <ul class="pagination pagination-sm justify-content-center">
+    {% for p in range(1, results.pages + 1) %}
+    {% set qs = dict(params, page=p) %}
+    <li class="page-item {{ 'active' if p == results.page }}">
+      <a class="page-link" href="{{ url_for('repository.index', **qs) }}">{{ p }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

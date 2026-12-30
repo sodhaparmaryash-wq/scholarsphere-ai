@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Administration — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Administrator Console{% endblock %}
+{% block content %}
+<h1 class="page-title">Administrator Console</h1>
+<p class="page-subtitle">User roles, activity audit log and live backend integration status.</p>
+
+<div class="row g-2 mb-3">
+  {% for role, count in role_counts.items() %}
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card"><div class="stat-value">{{ count }}</div><div class="stat-label">{{ role|title }} accounts</div></div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Users <span class="badge-soft ms-1">{{ users|length }}</span></div>
+      <div class="card-body p-0 table-responsive">
+        <table class="table table-hover table-sm mb-0 small align-middle">
+          <thead><tr><th>Name / Email</th><th>Institution</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr></thead>
+          <tbody>
+          {% for u in users %}
+          <tr>
+            <td><strong>{{ u.full_name }}</strong><br><span class="text-muted">{{ u.email }}</span></td>
+            <td>{{ u.institution or '—' }}</td>
+            <td>
+              <form method="post" action="{{ url_for('admin.change_role', user_id=u.id) }}" class="d-flex gap-1">
+                <select class="form-select form-select-sm" name="role" style="width:auto">
+                  {% for r in roles %}<option value="{{ r }}" {{ 'selected' if u.role == r else '' }}>{{ r|title }}</option>{% endfor %}
+                </select>
+                <button class="btn btn-outline-primary btn-sm" type="submit">Set</button>
+              </form>
+            </td>
+            <td>{% if u.is_active %}<span class="badge badge-live">Active</span>{% else %}<span class="badge badge-sample">Disabled</span>{% endif %}</td>
+            <td class="text-muted">{{ u.last_login.strftime('%Y-%m-%d') if u.last_login else 'Never' }}</td>
+            <td>{% if u.id != current_user.id %}
+              <form method="post" action="{{ url_for('admin.toggle_active', user_id=u.id) }}">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Disable' if u.is_active else 'Enable' }}</button>
+              </form>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Recent activity</div>
+      <div class="card-body p-0 table-responsive">
+        <table class="table table-sm mb-0 small">
+          <thead><tr><th>When</th><th>Action</th><th>Detail</th><th>IP</th></tr></thead>
+          <tbody>
+          {% for log in logs %}<tr>
+            <td class="text-muted text-nowrap">{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td><code>{{ log.action }}</code></td>
+            <td>{{ log.detail }}</td>
+            <td class="text-muted">{{ log.ip_address }}</td>
+          </tr>{% else %}<tr><td colspan="4" class="text-muted p-3">No activity recorded yet.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">Backend status</div>
+      <div class="card-body small">
+        <dl class="row mb-0">
+          <dt class="col-6">Document store</dt><dd class="col-6">{{ status.document_store }}</dd>
+          <dt class="col-6">Graph engine</dt><dd class="col-6">{{ status.graph }}</dd>
+          <dt class="col-6">Embeddings</dt><dd class="col-6">{{ status.embeddings }}</dd>
+          <dt class="col-6">Language model</dt><dd class="col-6">{{ status.llm }}</dd>
+          <hr class="w-100">
+          <dt class="col-6">Documents</dt><dd class="col-6">{{ status.documents }}</dd>
+          <dt class="col-6">Chunks</dt><dd class="col-6">{{ status.chunks }}</dd>
+          <dt class="col-6">FAISS vectors</dt><dd class="col-6">{{ status.faiss_vectors }}</dd>
+          <dt class="col-6">Graph nodes / edges</dt><dd class="col-6">{{ status.graph_nodes }} / {{ status.graph_edges }}</dd>
+          <dt class="col-6">Workflows</dt><dd class="col-6">{{ status.workflows }}</dd>
+          <dt class="col-6">SQLite DB</dt><dd class="col-6 text-break">{{ status.python_sqlite }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

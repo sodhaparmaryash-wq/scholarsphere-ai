@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Upload PDF — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Repository / Upload{% endblock %}
+{% block content %}
+<h1 class="page-title">Upload a research document</h1>
+<p class="page-subtitle">We extract text, DOI, year, title, author, abstract and keywords automatically. Review and correct metadata after upload.</p>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label class="form-label" for="pdf">PDF file <span class="text-danger">*</span></label>
+            <input class="form-control" type="file" id="pdf" name="pdf" accept="application/pdf,.pdf" required>
+            <div class="form-text">PDF only, up to {{ (config.MAX_CONTENT_LENGTH / 1048576)|int }} MB. Do not upload copyrighted material you lack permission to share.</div>
+          </div>
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Title override <span class="text-muted fw-normal">(optional; extracted if blank)</span></label>
+              <input class="form-control" name="title" maxlength="300">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Authors <span class="text-muted fw-normal">(comma-separated)</span></label>
+              <input class="form-control" name="authors" placeholder="A. Author, B. Author">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Publication year</label>
+              <input class="form-control" name="year" type="number" min="1900" max="2100">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Institution</label>
+              <input class="form-control" name="institution" value="{{ current_user.institution or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Department</label>
+              <input class="form-control" name="department" value="{{ current_user.department or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Keywords <span class="text-muted fw-normal">(comma-separated)</span></label>
+              <input class="form-control" name="keywords">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Subjects <span class="text-muted fw-normal">(comma-separated)</span></label>
+              <input class="form-control" name="subjects" list="subjectList">
+              <datalist id="subjectList">{% for s in options.subjects %}<option value="{{ s }}">{% endfor %}</datalist>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">DOI <span class="text-muted fw-normal">(if applicable)</span></label>
+              <input class="form-control" name="doi" placeholder="10.xxxx/...">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Access permission</label>
+              <select class="form-select" name="access">
+                <option value="public">Public (downloadable by all visitors)</option>
+                <option value="restricted">Restricted (you and administrators only)</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Abstract</label>
+              <textarea class="form-control" name="abstract" rows="4"></textarea>
+            </div>
+          </div>
+          <button class="btn btn-primary mt-4" type="submit"><i class="bi bi-upload me-1"></i> Upload &amp; index document</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header">Processing pipeline</div>
+      <div class="card-body small">
+        <ol class="mb-0 ps-3">
+          <li>Validate PDF header and size limit</li>
+          <li>Store with a generated safe filename</li>
+          <li>Extract page text using PyMuPDF</li>
+          <li>Infer metadata, DOI, ORCID, year and keywords</li>
+          <li>Chunk text with page references</li>
+          <li>Update FAISS vector index and knowledge graph</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Create account — ScholarSphere AI{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="card auth-card p-4 p-lg-5" style="width:min(560px,100%)">
+    <div class="text-center mb-4">
+      <div class="brand-mark mx-auto mb-2" style="width:48px;height:48px"><i class="bi bi-person-plus-fill"></i></div>
+      <h2 class="mb-1">Create your account</h2>
+      <p class="text-muted mb-0">Join the scholarly discovery ecosystem</p>
+    </div>
+    <form method="post">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label" for="full_name">Full name</label>
+          <input class="form-control" id="full_name" name="full_name" required maxlength="120" placeholder="Dr. Ada Lovelace">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="email">Email address</label>
+          <input class="form-control" id="email" name="email" type="email" required placeholder="you@university.edu">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="role">Account role</label>
+          <select class="form-select" id="role" name="role">
+            <option value="student">Student</option>
+            <option value="researcher">Researcher</option>
+            <option value="guest">Guest (browse only)</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="institution">Institution</label>
+          <input class="form-control" id="institution" name="institution" maxlength="180" placeholder="University name">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="department">Department</label>
+          <input class="form-control" id="department" name="department" maxlength="180" placeholder="Department / Lab">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="orcid">ORCID <span class="text-muted fw-normal">(optional)</span></label>
+          <input class="form-control" id="orcid" name="orcid" maxlength="40" placeholder="0000-0002-1825-0097">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" id="password" name="password" type="password" required minlength="8" placeholder="At least 8 characters">
+        </div>
+      </div>
+      <button class="btn btn-primary w-100 py-2 fw-semibold mt-4" type="submit">Create account</button>
+    </form>
+    <div class="text-center small text-muted mt-3">
+      Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

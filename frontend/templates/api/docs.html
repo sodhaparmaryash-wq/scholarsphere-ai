@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}REST API v1 — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Developer API Documentation{% endblock %}
+{% block content %}
+<h1 class="page-title">REST API v1</h1>
+<p class="page-subtitle">Machine-readable access to papers, semantic search, grounded RAG, the knowledge graph, workflows, analytics and OAI-PMH.</p>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Authentication</div>
+      <div class="card-body small">
+        <p>Obtain a stateless 24-hour bearer token, then pass <code>Authorization: Bearer &lt;token&gt;</code>. Browser sessions also work for same-origin calls.</p>
+        <pre class="code-block mb-2">curl -X POST http://127.0.0.1:5000/api/v1/token \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@scholarsphere.local","password":"Admin@12345"}'</pre>
+        <p class="text-muted mb-0">Read endpoints for documents, search, RAG and graph are public (access-controlled). Write endpoints require <code>researcher</code> or higher; analytics, library and workflows require authentication.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Endpoints</div>
+      <div class="card-body p-0 table-responsive">
+        <table class="table table-sm mb-0 small align-middle">
+          <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET</code></td><td><code>/api/v1/status</code></td><td>Live backend status and counts</td></tr>
+            <tr><td><code>POST</code></td><td><code>/api/v1/token</code></td><td>Email/password → bearer token</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/documents</code></td><td>Query with <code>q, subject, institution, access, year, author, keyword, sort, page, per_page</code></td></tr>
+            <tr><td><code>POST</code></td><td><code>/api/v1/documents</code></td><td>Multipart <code>pdf</code> upload or JSON metadata records (researcher+)</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/documents/&lt;id&gt;</code></td><td>Metadata, Dublin Core and indexed chunks</td></tr>
+            <tr><td><code>PATCH</code></td><td><code>/api/v1/documents/&lt;id&gt;</code></td><td>Correct metadata (owner or admin)</td></tr>
+            <tr><td><code>DELETE</code></td><td><code>/api/v1/documents/&lt;id&gt;</code></td><td>Delete document and chunks (owner or admin)</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/documents/&lt;id&gt;/download</code></td><td>PDF binary</td></tr>
+            <tr><td><code>GET/POST</code></td><td><code>/api/v1/search</code></td><td>Semantic / hybrid / keyword search (<code>q, mode, top_k, filters</code>)</td></tr>
+            <tr><td><code>POST</code></td><td><code>/api/v1/ask</code></td><td>Grounded RAG answer with page-level citations</td></tr>
+            <tr><td><code>POST</code></td><td><code>/api/v1/summarize</code></td><td>Structured summary of <code>doc_ids</code></td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/graph</code></td><td>Knowledge graph nodes and edges</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/graph/query?type=author|topic|collaborators&amp;value=...</code></td><td>Graph queries</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/analytics</code></td><td>Live chart aggregations</td></tr>
+            <tr><td><code>GET/POST</code></td><td><code>/api/v1/workflows</code></td><td>List / start an agentic research workflow</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/workflows/&lt;id&gt;</code></td><td>Inspect workflow steps</td></tr>
+            <tr><td><code>POST</code></td><td><code>/api/v1/workflows/&lt;id&gt;/approve</code></td><td>Approve and generate report</td></tr>
+            <tr><td><code>GET/POST</code></td><td><code>/api/v1/library</code></td><td>Collections, bookmarks, bibliography / add bookmark</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/oai?verb=Identify|ListMetadataFormats|ListRecords|GetRecord</code></td><td>OAI-PMH 2.0 Dublin Core provider</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header">Example: search + ask</div>
+      <div class="card-body small">
+        <pre class="code-block mb-2">curl "http://127.0.0.1:5000/api/v1/search?q=crop+disease&amp;mode=hybrid"
+
+curl -X POST http://127.0.0.1:5000/api/v1/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What accuracy improvement is reported?"}'</pre>
+        <p class="text-muted mb-0">Responses always identify their mode (<code>llm_rag</code> or <code>extractive_local</code>) and never fabricate citations.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">Rate limits &amp; errors</div>
+      <div class="card-body small">
+        <p>Token, upload, search and ask endpoints are rate-limited per client IP via Flask-Limiter. Standard status codes: <code>200</code>, <code>201</code>, <code>400</code>, <code>401</code>, <code>403</code>, <code>404</code>, <code>429</code>.</p>
+        <a href="{{ url_for('interop.index') }}" class="small">Metadata import/export &amp; OAI harvesting &rarr;</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

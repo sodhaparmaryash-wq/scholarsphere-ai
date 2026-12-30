@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}AI Research Assistant — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}AI Research Assistant{% endblock %}
+{% block content %}
+<h1 class="page-title">AI Research Assistant</h1>
+<p class="page-subtitle">Retrieval-Augmented Question Answering grounded in indexed document pages. Sources are always visible; unsupported claims are never fabricated.</p>
+
+<div class="alert py-2 small" style="background:var(--surface-alt);border:1px solid var(--border)">
+  <i class="bi bi-shield-check me-2 text-primary"></i>
+  <strong>Answer mode:</strong> {{ llm.mode }}
+  {% if llm.model %} &middot; {{ llm.model }}{% endif %}
+  <div class="text-muted mt-1">All responses are restricted to retrieved repository text. If the evidence is absent, the assistant explicitly abstains.</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-body">
+        <form method="post">
+          <input type="hidden" name="action" id="actionField" value="ask">
+          <div class="mb-3">
+            <label class="form-label" for="q">Question or research concept</label>
+            <textarea class="form-control" id="q" name="q" rows="3"
+                      placeholder="e.g. What methodology did the crop disease detection study use?">{{ question }}</textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Scope documents <span class="text-muted fw-normal">(optional; all accessible papers if none selected)</span></label>
+            <div style="max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:9px;padding:8px">
+              {% for doc in docs %}
+              <div class="form-check small mb-1">
+                <input class="form-check-input" type="checkbox" name="doc_ids" value="{{ doc._id }}" id="doc{{ loop.index }}"
+                       {{ 'checked' if doc._id in selected_ids or doc._id == request.args.get('doc_id') }}>
+                <label class="form-check-label" for="doc{{ loop.index }}">{{ doc.title }}</label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary btn-sm" type="submit" onclick="document.getElementById('actionField').value='ask'">
+              <i class="bi bi-stars me-1"></i> Ask question
+            </button>
+            <button class="btn btn-outline-primary btn-sm" type="submit" onclick="document.getElementById('actionField').value='summarize'">
+              <i class="bi bi-file-text me-1"></i> Structured summary
+            </button>
+            <button class="btn btn-outline-primary btn-sm" type="submit" onclick="document.getElementById('actionField').value='compare'">
+              <i class="bi bi-columns-gap me-1"></i> Compare papers
+            </button>
+            <button class="btn btn-outline-primary btn-sm" type="submit" onclick="document.getElementById('actionField').value='explain'">
+              <i class="bi bi-lightbulb me-1"></i> Explain concept
+            </button>
+            <button class="btn btn-outline-primary btn-sm" type="submit" onclick="document.getElementById('actionField').value='topics'">
+              <i class="bi bi-compass me-1"></i> Topic suggestions
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if result %}
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Answer</span>
+        <span class="badge-soft">{{ result.mode }}</span>
+      </div>
+      <div class="card-body">
+        {% if result.topics is defined %}
+          {% if result.topics %}
+          <p class="small text-muted">{{ result.note }}</p>
+          {% for t in result.topics %}
+          <div class="source-ref">
+            <strong class="text-capitalize">{{ t.topic }}</strong>
+            <span class="badge-soft ms-2">{{ t.keyword_frequency }} mentions</span>
+            <div class="small text-muted mt-1">Appears in: {{ t.example_documents|join('; ') }}</div>
+          </div>
+          {% endfor %}
+          {% else %}
+          <div class="empty-state"><i class="bi bi-compass"></i>{{ result.note }}</div>
+          {% endif %}
+        {% else %}
+        <div style="white-space:pre-wrap">{{ result.answer }}</div>
+        {% if result.sources %}
+        <hr>
+        <h6 class="mb-2">Supporting sources</h6>
+        {% for s in result.sources %}
+        <div class="source-ref">
+          <div class="small">
+            <strong>[{{ s.source_id }}]</strong>
+            <a href="{{ url_for('repository.detail', doc_id=s.document_id) }}">{{ s.title }}</a>
+            ({{ s.year or 'n.d.' }}) &middot; <strong>page {{ s.page }}</strong>
+            {% if s.cosine is defined and s.cosine != 1.0 %}<span class="text-muted">&middot; cosine {{ '%.3f'|format(s.cosine) }}</span>{% endif %}
+          </div>
+          <div class="small text-muted mt-1">{{ s.excerpt }}{{ '...' if s.excerpt|length >= 260 }}</div>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header">Suggested prompts</div>
+      <div class="card-body small d-grid gap-2">
+        {% for prompt in [
+          'What methodology is used for crop disease detection?',
+          'Compare soil moisture forecasting and solar output prediction',
+          'What are the limitations of OAI-PMH harvesting?',
+          'Explain author disambiguation using ORCID'
+        ] %}
+        <a href="{{ url_for('rag.index', q=prompt, action='ask') }}" class="chip text-start">{{ prompt }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">RAG workflow</div>
+      <div class="card-body small">
+        <ol class="mb-0 ps-3">
+          <li>Embed the question into the same vector space</li>
+          <li>Retrieve top chunks from the FAISS index with page numbers</li>
+          <li>Build a numbered, source-grounded context</li>
+          <li>Generate an answer via configured LLM or verbatim extract</li>
+          <li>Display document and page citations; abstain if unsupported</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

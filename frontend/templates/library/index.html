@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}My Library — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Personal Library{% endblock %}
+{% block content %}
+<h1 class="page-title">My Research Library</h1>
+<p class="page-subtitle">Curated collections, reading notes, search history and source-grounded citations.</p>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header">Collections <span class="badge-soft ms-1">{{ collections|length }}</span></div>
+      <div class="card-body small">
+        {% if collections %}
+        <div class="list-group list-group-flush mb-3">
+          <a href="{{ url_for('library.index') }}" class="list-group-item list-group-item-action {{ 'active' if not selected_collection else '' }}">All saved papers</a>
+          {% for col in collections %}
+          <div class="list-group-item d-flex justify-content-between align-items-center {{ 'active' if selected_collection == col._id else '' }}">
+            <a href="{{ url_for('library.index', collection=col._id) }}" class="text-decoration-none {{ 'text-white' if selected_collection == col._id else '' }}">
+              <strong>{{ col.name }}</strong>{% if col.topic %} <span class="badge-soft">{{ col.topic }}</span>{% endif %}
+              {% if col.description %}<div class="text-muted small">{{ col.description }}</div>{% endif %}
+            </a>
+            <form method="post" action="{{ url_for('library.delete_collection', collection_id=col._id) }}" class="ms-2"
+                  onsubmit="return confirm('Delete this collection and its saved entries?')">
+              <button class="btn btn-sm btn-link text-danger p-0" title="Delete collection"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<p class="text-muted">No collections yet. Create one to organize your reading list.</p>{% endif %}
+        <hr>
+        <form method="post" action="{{ url_for('library.create_collection') }}">
+          <div class="mb-2"><label class="form-label">New collection</label>
+            <input class="form-control form-control-sm" name="name" placeholder="e.g. Literature review" required maxlength="100"></div>
+          <div class="mb-2"><input class="form-control form-control-sm" name="topic" placeholder="Topic tag (optional)"></div>
+          <div class="mb-2"><input class="form-control form-control-sm" name="description" placeholder="Description (optional)"></div>
+          <button class="btn btn-primary btn-sm w-100" type="submit">Create collection</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Recent searches</div>
+      <div class="card-body small">
+        {% if history %}
+        {% for h in history %}
+        <div class="border-bottom py-1 d-flex justify-content-between gap-2">
+          <a href="{{ url_for('semantic.index', q=h.query, mode=h.mode or 'hybrid') }}">{{ h.query }}</a>
+          <span class="text-muted text-nowrap">{{ h.created_at[:10] }}</span>
+        </div>
+        {% endfor %}
+        {% else %}<div class="text-muted">No saved searches yet.</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Saved papers <span class="badge-soft ms-1">{{ bookmarks|length }}</span></span>
+        <span class="small text-muted">Use “Save to library” on any paper detail page</span>
+      </div>
+      <div class="card-body small">
+        {% if bookmarks %}
+        {% for b in bookmarks %}
+        {% set d = b.document %}
+        <div class="border-bottom py-2">
+          <div class="d-flex justify-content-between gap-2">
+            <div>
+              <a href="{{ url_for('repository.detail', doc_id=d._id) }}" class="fw-semibold">{{ d.title }}</a>
+              <div class="text-muted">{{ d.authors|join(', ') or 'Authors not recorded' }} &middot; {{ d.year or 'Year not recorded' }}</div>
+              {% if b.note %}<div class="mt-1 fst-italic text-muted">“{{ b.note }}”</div>{% endif %}
+              {% if b.tags %}{% for t in b.tags %}<span class="badge-soft me-1">{{ t }}</span>{% endfor %}{% endif %}
+            </div>
+            <form method="post" action="{{ url_for('library.remove', bookmark_id=b._id) }}">
+              <button class="btn btn-sm btn-link text-danger" title="Remove"><i class="bi bi-x-lg"></i></button>
+            </form>
+          </div>
+          <details class="mt-1"><summary class="text-muted" style="cursor:pointer">Edit note / tags</summary>
+            <form method="post" action="{{ url_for('library.update_note', bookmark_id=b._id) }}" class="mt-2 d-flex gap-2 flex-wrap">
+              <input class="form-control form-control-sm flex-grow-1" name="note" value="{{ b.note or '' }}" placeholder="Reading note">
+              <input class="form-control form-control-sm" name="tags" value="{{ b.tags|join(', ') }}" placeholder="tags, comma separated" style="max-width:210px">
+              <button class="btn btn-outline-primary btn-sm" type="submit">Save</button>
+            </form>
+          </details>
+        </div>
+        {% endfor %}
+        {% else %}<div class="empty-state py-4"><i class="bi bi-bookmark"></i>No saved papers yet.</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>Bibliography <span class="badge-soft ms-1">{{ bibliography|length }}</span></span>
+        <div class="d-flex gap-2 align-items-center small">
+          <select class="form-select form-select-sm" style="width:auto" onchange="location.href=this.value">
+            {% for s in ['apa','ieee'] %}
+            <option value="{{ url_for('library.index', style=s, collection=selected_collection) }}" {{ 'selected' if style == s else '' }}>{{ s|upper }}</option>
+            {% endfor %}
+          </select>
+          <a href="{{ url_for('library.export', fmt='bib', style=style, collection=selected_collection) }}" class="btn btn-outline-secondary btn-sm">BibTeX</a>
+          <a href="{{ url_for('library.export', fmt='json', style=style, collection=selected_collection) }}" class="btn btn-outline-secondary btn-sm">JSON</a>
+          <a href="{{ url_for('library.export', fmt='csv', style=style, collection=selected_collection) }}" class="btn btn-outline-secondary btn-sm">CSV</a>
+        </div>
+      </div>
+      <div class="card-body small">
+        <p class="text-muted mb-2">Formatted only from recorded metadata; citations flag missing details rather than inventing them.</p>
+        {% for item in bibliography %}
+        <div class="border-bottom py-2">
+          <div>{{ item.citation }}</div>
+          {% if item.missing_fields %}<div class="text-muted">Missing metadata: {{ item.missing_fields|join(', ') }}</div>{% endif %}
+        </div>
+        {% else %}<div class="empty-state py-3"><i class="bi bi-journal-text"></i>Save papers to build a bibliography.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

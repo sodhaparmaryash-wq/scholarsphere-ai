@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}My profile — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Profile{% endblock %}
+{% block content %}
+<h1 class="page-title">Profile &amp; security</h1>
+<p class="page-subtitle">Manage your identity, institutional details and password.</p>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">Account details</div>
+      <div class="card-body">
+        <form method="post">
+          <input type="hidden" name="update_profile" value="1">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Full name</label>
+              <input class="form-control" name="full_name" value="{{ user.full_name }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Email (read-only)</label>
+              <input class="form-control" value="{{ user.email }}" disabled>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Institution</label>
+              <input class="form-control" name="institution" value="{{ user.institution or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Department</label>
+              <input class="form-control" name="department" value="{{ user.department or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">ORCID</label>
+              <input class="form-control" name="orcid" value="{{ user.orcid or '' }}" placeholder="0000-0002-1825-0097">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Role</label>
+              <input class="form-control" value="{{ user.role|title }}" disabled>
+            </div>
+          </div>
+          <button class="btn btn-primary mt-3 btn-sm">Save changes</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header">Change password</div>
+      <div class="card-body">
+        <form method="post">
+          <input type="hidden" name="change_password" value="1">
+          <div class="mb-3">
+            <label class="form-label">Current password</label>
+            <input class="form-control" type="password" name="current_password" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">New password</label>
+            <input class="form-control" type="password" name="new_password" minlength="8" required>
+          </div>
+          <button class="btn btn-outline-primary btn-sm">Update password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

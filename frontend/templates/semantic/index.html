@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Semantic Search — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Semantic Search{% endblock %}
+{% block content %}
+<h1 class="page-title">Semantic Search</h1>
+<p class="page-subtitle">Search by meaning, not just exact keywords. Powered by FAISS cosine similarity over document chunks.</p>
+
+<div class="alert py-2 small" style="background:var(--surface-alt);border:1px solid var(--border)">
+  <i class="bi bi-cpu me-2 text-primary"></i>
+  <strong>Embedding model:</strong> {{ status.model }} ({{ status.backend }}) &middot;
+  <strong>Indexed vectors:</strong> {{ index_status.vectors }}
+  {% if status.note %}<div class="text-muted mt-1">{{ status.note }}</div>{% endif %}
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-lg-5">
+        <label class="form-label" for="q">Describe what you are looking for</label>
+        <input class="form-control" id="q" name="q" list="suggestionList" value="{{ query }}"
+               placeholder="e.g. Applications of artificial intelligence in agriculture" required>
+        <datalist id="suggestionList"></datalist>
+      </div>
+      <div class="col-md-3 col-lg-2">
+        <label class="form-label">Mode</label>
+        <select class="form-select" name="mode">
+          <option value="hybrid" {{ 'selected' if mode == 'hybrid' }}>Hybrid</option>
+          <option value="semantic" {{ 'selected' if mode == 'semantic' }}>Semantic</option>
+          <option value="keyword" {{ 'selected' if mode == 'keyword' }}>Keyword</option>
+        </select>
+      </div>
+      <div class="col-md-3 col-lg-2">
+        <label class="form-label">Subject</label>
+        <select class="form-select" name="subject">
+          <option value="">Any</option>
+          {% for s in options.subjects %}<option value="{{ s }}" {{ 'selected' if filters.subject == s }}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 col-lg-1">
+        <label class="form-label">Year</label>
+        <select class="form-select" name="year">
+          <option value="">Any</option>
+          {% for y in options.years %}<option value="{{ y }}" {{ 'selected' if filters.year == y|string }}>{{ y }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 col-lg-1">
+        <label class="form-label">Author</label>
+        <select class="form-select" name="author">
+          <option value="">Any</option>
+          {% for a in options.authors %}<option value="{{ a }}" {{ 'selected' if filters.author == a }}>{{ a }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-lg-1">
+        <button class="btn btn-primary w-100" type="submit"><i class="bi bi-search"></i></button>
+      </div>
+    </form>
+    <div class="mt-3 d-flex flex-wrap gap-2 align-items-center small">
+      <span class="text-muted">Try:</span>
+      {% for example in ['Applications of artificial intelligence in agriculture', 'Privacy preserving data sharing across farms', 'Urban cooling with reflective materials', 'Author disambiguation using ORCID'] %}
+      <a href="{{ url_for('semantic.index', q=example) }}" class="chip">{{ example }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-9">
+    {% if query %}
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="mb-0">{{ results.results|length }} ranked result{{ '' if results.results|length == 1 else 's' }}</h5>
+      <span class="small text-muted">Cosine + lexical hybrid ranking</span>
+    </div>
+    {% for r in results.results %}
+    <div class="card mb-3 p-3">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div>
+          <div class="mb-1">
+            <span class="badge-soft">Score {{ '%.3f'|format(r.score) }}</span>
+            <span class="badge-soft">Cosine {{ '%.3f'|format(r.cosine_similarity) }}</span>
+            <span class="small text-muted ms-2">Page {{ r.page }} &middot; {{ r.year or 'n.d.' }}</span>
+            {% if r.is_sample %}<span class="badge badge-sample ms-1">sample</span>{% endif %}
+          </div>
+          <h5 class="mb-1" style="font-size:1rem">
+            <a href="{{ url_for('repository.detail', doc_id=r.document_id) }}">{{ r.title }}</a>
+          </h5>
+          <div class="small text-muted mb-2">{{ r.authors|join(', ') }} {% if r.institution %}&middot; {{ r.institution }}{% endif %}</div>
+          <p class="small mb-0 text-muted">{{ r.snippet }}{{ '...' if r.snippet|length >= 420 }}</p>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="card empty-state"><i class="bi bi-search"></i>No matching publications. Try broader wording or clear filters.</div>
+    {% endfor %}
+    {% else %}
+    <div class="card empty-state"><i class="bi bi-search-heart"></i>Enter a natural-language query to discover related research.</div>
+    {% endif %}
+  </div>
+  {% if current_user.is_authenticated and history %}
+  <div class="col-lg-3">
+    <div class="card">
+      <div class="card-header">Recent searches</div>
+      <div class="card-body small d-grid gap-2">
+        {% for h in history %}
+        <a href="{{ url_for('semantic.index', q=h.query) }}" class="text-truncate" title="{{ h.query }}">
+          <i class="bi bi-clock-history me-1"></i>{{ h.query }}
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('q')?.addEventListener('input', async (e) => {
+  const val = e.target.value;
+  if (val.length < 2) return;
+  const resp = await fetch("{{ url_for('semantic.suggestions') }}?q=" + encodeURIComponent(val));
+  if (!resp.ok) return;
+  const data = await resp.json();
+  const list = document.getElementById('suggestionList');
+  if (list) list.innerHTML = (data.suggestions || []).map(s => `<option value="${s}"></option>`).join('');
+});
+</script>
+{% endblock %}

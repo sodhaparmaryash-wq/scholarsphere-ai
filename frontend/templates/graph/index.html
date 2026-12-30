@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Knowledge Graph — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Knowledge Graph{% endblock %}
+{% block content %}
+<h1 class="page-title">Academic Knowledge Graph</h1>
+<p class="page-subtitle">Explore relationships between researchers, publications, institutions, departments, subjects and keywords.</p>
+
+<div class="alert py-2 small" style="background:var(--surface-alt);border:1px solid var(--border)">
+  <i class="bi bi-diagram-3 me-2 text-primary"></i>
+  <strong>Graph backend:</strong> {{ status.database }} &middot;
+  <strong>{{ stats.nodes }} nodes</strong> / <strong>{{ stats.edges }} relationships</strong>
+  {% if status.error %}<div class="text-muted mt-1">Neo4j unavailable: {{ status.error[:160] }}</div>{% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-9">
+    <div class="card p-2">
+      <div class="d-flex flex-wrap gap-2 align-items-center px-2 py-2">
+        <select class="form-select form-select-sm" id="typeFilter" style="width:auto">
+          <option value="">All node types</option>
+          {% for t in ['Researcher','Publication','University','Department','Subject','Keyword'] %}
+          <option value="{{ t }}">{{ t }}</option>
+          {% endfor %}
+        </select>
+        <input class="form-control form-control-sm" id="nodeSearch" placeholder="Find a researcher or keyword..." style="max-width:260px">
+        <button class="btn btn-primary btn-sm" id="btnFind"><i class="bi bi-search me-1"></i> Focus</button>
+        <button class="btn btn-outline-secondary btn-sm" id="btnReset">Reset view</button>
+        <span class="ms-auto small text-muted" id="graphCount"></span>
+      </div>
+      <div class="graph-canvas" id="cy"></div>
+    </div>
+  </div>
+
+  <div class="col-lg-3">
+    <div class="card mb-3">
+      <div class="card-header">Node inspector</div>
+      <div class="card-body small" id="inspector">
+        <div class="empty-state py-4"><i class="bi bi-cursor"></i>Click any node to inspect details and related entities.</div>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Graph queries</div>
+      <div class="card-body small">
+        <label class="form-label">Author name</label>
+        <div class="input-group input-group-sm mb-2">
+          <input class="form-control" id="authorInput" placeholder="e.g. Ananya Deshmukh">
+          <button class="btn btn-outline-primary" id="btnSimilar">Similar</button>
+        </div>
+        <div id="similarOut" class="text-muted"></div>
+        <hr>
+        <label class="form-label">Research topic / keyword</label>
+        <div class="input-group input-group-sm mb-2">
+          <input class="form-control" id="topicInput" placeholder="e.g. federated learning">
+          <button class="btn btn-outline-primary" id="btnTopic">Find papers</button>
+        </div>
+        <div id="topicOut" class="text-muted"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">Relationship types</div>
+      <div class="card-body small d-flex flex-wrap gap-1">
+        {% for rel, count in stats.by_relationship.items() %}
+        <span class="chip">{{ rel }} ({{ count }})</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const COLORS = {
+    Researcher: '#3355d6', Publication: '#0ea5a4', University: '#f59e0b',
+    Department: '#8b5cf6', Subject: '#ec4899', Keyword: '#64748b'
+  };
+  let cy = null;
+  let allData = {nodes: [], edges: []};
+
+  function render(data) {
+    allData = data;
+    const elements = [
+      ...data.nodes.map(n => ({
+        data: {id: n.id, label: n.label.length > 32 ? n.label.slice(0, 30) + '…' : n.label,
+               type: n.type, fullLabel: n.label, properties: n.properties}
+      })),
+      ...data.edges.map(e => ({data: {id: e.source + '|' + e.type + '|' + e.target,
+                                      source: e.source, target: e.target, type: e.type}}))
+    ];
+    if (cy) cy.destroy();
+    cy = cytoscape({
+      container: document.getElementById('cy'), elements,
+      style: [
+        {selector: 'node', style: {
+            'background-color': ele => COLORS[ele.data('type')] || '#3355d6',
+            'label': 'data(label)', 'color': getComputedStyle(document.body).color,
+            'font-size': 10, 'text-valign': 'bottom', 'text-halign': 'center',
+            'text-margin-y': 5, 'width': ele => ele.data('type') === 'Publication' ? 24 : 18,
+            'height': ele => ele.data('type') === 'Publication' ? 24 : 18,
+            'border-width': 2, 'border-color': '#fff'
+        }},
+        {selector: 'edge', style: {
+            'width': 1.2, 'line-color': '#9aabc9', 'opacity': 0.55,
+            'target-arrow-color': '#9aabc9', 'target-arrow-shape': 'triangle',
+            'curve-style': 'bezier', 'arrow-scale': 0.7
+        }},
+        {selector: '.focused', style: {'border-color': '#111827', 'border-width': 4, 'z-index': 10}},
+        {selector: '.dimmed', style: {'opacity': 0.12}}
+      ],
+      layout: {name: 'cose', animate: false, idealEdgeLength: 90, nodeRepulsion: 6000, padding: 40}
+    });
+    document.getElementById('graphCount').textContent = `${data.nodes.length} nodes · ${data.edges.length} edges`;
+    cy.on('tap', 'node', evt => inspect(evt.target));
+  }
+
+  function inspect(node) {
+    const d = node.data();
+    const related = node.connectedEdges().map(e => {
+      const other = e.otherEndpoint(node).data();
+      return `<li><span class="badge-soft">${e.data('type')}</span> ${other.fullLabel || other.label}</li>`;
+    }).slice(0, 14).join('');
+    document.getElementById('inspector').innerHTML = `
+      <div class="mb-2"><span class="badge-soft">${d.type}</span></div>
+      <h6 class="mb-2">${d.fullLabel}</h6>
+      <ul class="list-unstyled mb-0" style="max-height:260px;overflow:auto">${related}</ul>`;
+    cy.elements().addClass('dimmed');
+    node.removeClass('dimmed');
+    node.neighborhood().removeClass('dimmed');
+    node.addClass('focused');
+  }
+
+  window.ssApi('{{ url_for("graph.data") }}').then(render).catch(e => ssToast(e.message, 'danger'));
+
+  document.getElementById('typeFilter').addEventListener('change', e => {
+    const t = e.target.value;
+    window.ssApi('{{ url_for("graph.data") }}' + (t ? '?type=' + encodeURIComponent(t) : ''))
+      .then(render).catch(err => ssToast(err.message, 'danger'));
+  });
+  document.getElementById('btnReset').addEventListener('click', () => {
+    document.getElementById('typeFilter').value = '';
+    window.ssApi('{{ url_for("graph.data") }}').then(render);
+    document.getElementById('inspector').innerHTML = '<div class="empty-state py-4"><i class="bi bi-cursor"></i>Click any node to inspect details.</div>';
+  });
+  document.getElementById('btnFind').addEventListener('click', () => {
+    const q = document.getElementById('nodeSearch').value.trim().toLowerCase();
+    if (!cy || !q) return;
+    const matches = cy.nodes().filter(n => (n.data('fullLabel') || '').toLowerCase().includes(q));
+    cy.elements().addClass('dimmed');
+    matches.removeClass('dimmed');
+    matches.neighborhood().removeClass('dimmed');
+    if (matches.length) {
+      cy.animate({center: {eles: matches[0]}, zoom: 1.4}, {duration: 300});
+      inspect(matches[0]);
+    } else ssToast('No matching nodes found', 'warning');
+  });
+
+  document.getElementById('btnSimilar').addEventListener('click', async () => {
+    const q = document.getElementById('authorInput').value.trim();
+    if (!q) return;
+    const data = await window.ssApi('{{ url_for("graph.query") }}?op=similar&q=' + encodeURIComponent(q));
+    document.getElementById('similarOut').innerHTML = data.researchers.length
+      ? data.researchers.slice(0, 6).map(r =>
+          `<div class="mb-1"><strong>${r.name}</strong> <span class="text-muted">(${r.score}, ${r.shared_topics.slice(0,2).join(', ') || 'co-author'})</span></div>`).join('')
+      : 'No similar researchers found.';
+  });
+  document.getElementById('btnTopic').addEventListener('click', async () => {
+    const q = document.getElementById('topicInput').value.trim();
+    if (!q) return;
+    const data = await window.ssApi('{{ url_for("graph.query") }}?op=topic&q=' + encodeURIComponent(q));
+    document.getElementById('topicOut').innerHTML = data.publications.length
+      ? data.publications.slice(0, 6).map(p => `<div class="mb-1"><a href="/repository/${p.document_id}">${p.title}</a> <span class="text-muted">(${p.year || 'n.d.'})</span></div>`).join('')
+      : 'No publications for this topic.';
+  });
+})();
+</script>
+{% endblock %}

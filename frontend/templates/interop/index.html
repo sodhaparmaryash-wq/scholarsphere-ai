@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Interoperability — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Interoperability &amp; Metadata Exchange{% endblock %}
+{% block content %}
+<h1 class="page-title">Interoperability &amp; Metadata Exchange</h1>
+<p class="page-subtitle">Dublin Core-compatible import/export, validation, duplicate detection and OAI-PMH 2.0 harvesting.</p>
+
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+{% if harvest_info %}
+<div class="alert alert-info small">
+  <strong>Identify response from remote provider:</strong>
+  {{ harvest_info.get('repositoryName', 'Unknown') }} (protocol {{ harvest_info.get('protocolVersion', '?') }})
+  &middot; {{ harvest_info.get('harvested', 0) }} records harvested
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Export repository metadata</div>
+      <div class="card-body small">
+        <p class="text-muted">All repository records including Dublin Core fields, DOI, ORCID, subjects and keywords.</p>
+        <div class="d-grid gap-2">
+          <a href="{{ url_for('interop.export', fmt='json') }}" class="btn btn-primary btn-sm"><i class="bi bi-download me-1"></i> Export JSON</a>
+          <a href="{{ url_for('interop.export', fmt='csv') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-download me-1"></i> Export CSV</a>
+        </div>
+        <hr>
+        <div class="fw-semibold mb-1">OAI-PMH 2.0 data provider</div>
+        <p class="text-muted mb-2">This repository exposes its own public records as Dublin Core XML:</p>
+        <a href="{{ url_for('interop.oai_provider', verb='Identify') }}" target="_blank" class="small">Identify</a> &middot;
+        <a href="{{ url_for('interop.oai_provider', verb='ListMetadataFormats') }}" target="_blank" class="small">ListMetadataFormats</a> &middot;
+        <a href="{{ url_for('interop.oai_provider', verb='ListRecords', metadataPrefix='oai_dc') }}" target="_blank" class="small">ListRecords</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header">Import metadata (JSON or CSV)</div>
+      <div class="card-body">
+        <form method="post">
+          <div class="mb-3">
+            <label class="form-label">Sample JSON template (edit or paste your own)</label>
+            <textarea class="form-control code-block" name="payload" rows="8" style="min-height:190px">[
+  {
+    "title": "Open Metadata Interoperability in Digital Libraries",
+    "authors": ["Sample Author", "Second Author"],
+    "year": 2024,
+    "institution": "Example University",
+    "abstract": "A demonstration record describing metadata exchange practices.",
+    "keywords": ["Dublin Core", "metadata", "OAI-PMH"],
+    "subjects": ["Information Systems"],
+    "doi": ""
+  }
+]</textarea>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-primary btn-sm" name="action" value="import_json" type="submit">Import JSON</button>
+            <button class="btn btn-outline-primary btn-sm" name="action" value="import_csv" type="submit">Import CSV</button>
+          </div>
+          <div class="form-text mt-2">Records are validated against Dublin Core conventions; duplicate DOIs and titles are skipped rather than overwritten.</div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">OAI-PMH harvesting client <span class="badge badge-live ms-1">live HTTP</span></div>
+      <div class="card-body small">
+        <p class="text-muted">Connects to any real OAI-PMH 2.0 provider URL you supply (e.g. an institutional repository). Calls Identify, then harvests ListRecords with resumption-token pagination. No mock responses are generated.</p>
+        <form method="post">
+          <div class="mb-2"><label class="form-label">OAI-PMH base URL</label>
+            <input class="form-control" name="base_url" placeholder="https://repository.example.edu/oai" type="url"></div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-4"><label class="form-label">From (YYYY-MM-DD)</label><input class="form-control" name="from_date" placeholder="2024-01-01"></div>
+            <div class="col-md-4"><label class="form-label">Until (YYYY-MM-DD)</label><input class="form-control" name="until_date" placeholder="2025-12-31"></div>
+            <div class="col-md-4"><label class="form-label">Max records</label><input class="form-control" name="max_records" type="number" value="50" min="1" max="200"></div>
+          </div>
+          <button class="btn btn-outline-primary btn-sm" name="action" value="harvest" type="submit"><i class="bi bi-cloud-arrow-down me-1"></i> Harvest &amp; import</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Last operation summary</div>
+      <div class="card-body small">
+        {% if report %}
+        <p><span class="badge badge-live">{{ report.inserted|length }} imported</span>
+           <span class="badge badge-sample">{{ report.duplicates|length }} duplicates</span>
+           <span class="badge-soft">{{ report.invalid|length }} invalid</span></p>
+        {% if report.duplicates %}
+        <div class="mt-2"><strong>Duplicates skipped</strong>
+          {% for d in report.duplicates %}<div class="text-muted">{{ d.reason }}: {{ d.title }}</div>{% endfor %}
+        </div>{% endif %}
+        {% if report.invalid %}
+        <div class="mt-2"><strong>Validation errors</strong>
+          {% for i in report.invalid %}<div class="text-danger">Row {{ i.row }}: {{ i.errors|join(' ') }}</div>{% endfor %}
+        </div>{% endif %}
+        {% else %}
+        <div class="empty-state py-4"><i class="bi bi-arrow-left-right"></i>No import run yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

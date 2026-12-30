@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}ScholarSphere AI — Intelligent Academic Research &amp; Discovery{% endblock %}
+{% block content %}
+<section class="hero-gradient p-4 p-lg-5 mb-4">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-8">
+      <span class="badge rounded-pill" style="background:rgba(78,224,207,.18);color:#7dece0;border:1px solid rgba(78,224,207,.4)">
+        <i class="bi bi-stars me-1"></i> AI-powered open research ecosystem
+      </span>
+      <h1 class="display-6 fw-bold mt-3 mb-3">Discover, connect and reason over academic knowledge.</h1>
+      <p class="lead mb-4">ScholarSphere AI combines a smart institutional repository, semantic search,
+        retrieval-grounded research assistance, knowledge graphs and agentic workflows in one modular platform.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('auth.register') }}" class="btn btn-light fw-semibold px-4">
+          <i class="bi bi-person-plus me-1"></i> Create free account
+        </a>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-light px-4">
+          <i class="bi bi-grid-1x2 me-1"></i> Explore dashboard
+        </a>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card border-0 p-4" style="background:rgba(255,255,255,.1);backdrop-filter:blur(8px);color:#fff">
+        <div class="d-flex justify-content-between align-items-baseline mb-2">
+          <span class="small text-white-50">Repository index</span>
+          <span style="font-size:2.4rem;font-weight:800;color:#7dece0">{{ total_documents }}</span>
+        </div>
+        <hr style="border-color:rgba(255,255,255,.2)">
+        <div class="small text-white-50">Sample scholarly records with full PDF text, page-level chunks and graph links are ready to explore immediately.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="row g-3 mb-4">
+  {% set features = [
+    ('bi-journal-richtext', 'Smart Repository', 'PDF ingestion, Dublin Core metadata, versioning and access controls.'),
+    ('bi-search', 'Semantic Search', 'Natural-language discovery with FAISS vector indexing and hybrid ranking.'),
+    ('bi-stars', 'Grounded AI Assistant', 'RAG answers with visible document and page citations, or abstention.'),
+    ('bi-diagram-3', 'Knowledge Graph', 'Authors, institutions, subjects and collaborations as an interactive graph.'),
+    ('bi-cpu', 'Agentic Workflows', 'Planner, search, analysis, summarisation and report agents with approval.'),
+    ('bi-arrow-left-right', 'Interoperability', 'JSON/CSV import-export, Dublin Core and OAI-PMH provider & harvester.')
+  ] %}
+  {% for icon, title, desc in features %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100 p-4">
+      <div class="feature-icon"><i class="bi {{ icon }}"></i></div>
+      <h5 class="mb-2">{{ title }}</h5>
+      <p class="text-muted mb-0">{{ desc }}</p>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card p-4">
+  <div class="row align-items-center g-3">
+    <div class="col-md-8">
+      <h5 class="mb-1">Independent academic prototype</h5>
+      <p class="text-muted mb-0">Inspired by digital libraries and educational information systems such as the INFLIBNET domain.
+        This is an independent demonstration platform, not an official INFLIBNET product. Sample records are synthetic and labelled accordingly.</p>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <a href="{{ url_for('auth.login') }}" class="btn btn-primary">Sign in to workspace <i class="bi bi-arrow-right ms-1"></i></a>
+    </div>
+  </div>
+</div>
+{% endblock %}

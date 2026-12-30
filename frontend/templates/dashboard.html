@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — ScholarSphere AI{% endblock %}
+{% block breadcrumb %}Dashboard <span class="text-muted mx-2">/</span> Overview{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+  <div>
+    <h1 class="page-title">Good to see you, {{ current_user.full_name.split()[0] }}</h1>
+    <p class="page-subtitle">Your academic research and discovery workspace at a glance.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if current_user.at_least('student') and has_endpoint('repository.upload') %}
+    <a href="{{ url_for('repository.upload') }}" class="btn btn-primary btn-sm"><i class="bi bi-upload me-1"></i> Upload paper</a>
+    {% endif %}
+    {% if has_endpoint('rag.index') %}
+    <a href="{{ url_for('rag.index') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-stars me-1"></i> Ask AI</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% set cards = [
+    ('Publications', stats.documents, 'bi-journal-text'),
+    ('Researchers', stats.authors, 'bi-people'),
+    ('Institutions', stats.institutions, 'bi-building'),
+    ('Subject Areas', stats.subjects, 'bi-tags')
+  ] %}
+  {% for label, value, icon in cards %}
+  <div class="col-6 col-xl-3">
+    <div class="stat-card">
+      <div class="stat-icon"><i class="bi {{ icon }}"></i></div>
+      <div>
+        <div class="stat-value">{{ value }}</div>
+        <div class="stat-label">{{ label }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Recent publications</span>
+        <a href="{{ url_for('repository.index') }}" class="small">View all <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="small text-muted"><tr><th>Title</th><th>Authors</th><th>Year</th><th>Subject</th></tr></thead>
+          <tbody>
+          {% for doc in recent_documents %}
+            <tr>
+              <td>
+                <a href="{{ url_for('repository.detail', doc_id=doc._id) }}" class="fw-semibold">{{ doc.title }}</a>
+                {% if doc.is_sample %}<span class="badge badge-sample ms-1">sample</span>{% endif %}
+              </td>
+              <td class="small">{{ doc.authors|join(', ') }}</td>
+              <td>{{ doc.year }}</td>
+              <td><span class="badge-soft">{{ doc.subjects[0] if doc.subjects else 'General' }}</span></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="empty-state"><i class="bi bi-inbox"></i>No publications yet. Upload a PDF to get started.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header">Platform status</div>
+      <div class="card-body small">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span>Document store</span>
+          <span class="badge {{ 'badge-live' if storage_status.connected else 'badge-soft' }}">{{ storage_status.database }}</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <span>Your role</span><span class="badge-soft">{{ current_user.role|title }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">Quick actions</div>
+      <div class="card-body d-grid gap-2">
+        {% if has_endpoint('semantic.index') %}<a href="{{ url_for('semantic.index') }}" class="btn btn-outline-primary btn-sm text-start"><i class="bi bi-search me-2"></i> Semantic search</a>{% endif %}
+        {% if has_endpoint('graph.index') %}<a href="{{ url_for('graph.index') }}" class="btn btn-outline-primary btn-sm text-start"><i class="bi bi-diagram-3 me-2"></i> Explore knowledge graph</a>{% endif %}
+        {% if has_endpoint('agents.index') %}<a href="{{ url_for('agents.index') }}" class="btn btn-outline-primary btn-sm text-start"><i class="bi bi-cpu me-2"></i> Run agentic workflow</a>{% endif %}
+        {% if has_endpoint('library.index') %}<a href="{{ url_for('library.index') }}" class="btn btn-outline-primary btn-sm text-start"><i class="bi bi-bookmark-star me-2"></i> My research library</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
